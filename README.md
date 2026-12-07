@@ -11,7 +11,7 @@ the BLE and USB histories match each other reading-for-reading.
 | Meter | BLE — `dump` | USB — `usb-dump` |
 |---|---|---|
 | **Beurer GL 49** (FORA TD4149 rebrand) | full history, meal tags, passkey pairing | `--backend gl49`: full history, meal tags |
-| **Accu-Chek Guide** | full history, meal tags, passkey pairing; advertises as `meter+<serial>` | `--backend guide`: full history (no meal tags over USB) |
+| **Accu-Chek Guide** | full history, meal tags, passkey pairing; advertises as `meter+<serial>` | `--backend guide`: full history (no meal tags observed in the downloaded segment) |
 | **TESTAmed GlucoCheck Advance** | full history | `--backend glucocheck`: full history, model & meter clock |
 | **OneTouch Ultra Plus Reflect** | full history, meal tags, error slots | default backend: full history, meal tags |
 
@@ -38,6 +38,9 @@ no live capture of their own yet:
   GlucoCheck XL, plain TaiDoc units) — BLE via the standard path *and*
   USB via `--backend glucocheck`; `tools/glucocheck_probe.py`
   fingerprints any such meter's dialect before you trust it.
+* **Accu-Chek Guide USB siblings (`173a:21d7`/`21d8`)** — same
+  `guide_usb` code path; community tools map `21d8` to a Relion
+  Platinum rebrand. Only `21d5` has a live capture of its own.
 * **OneTouch Verio Flex / Ultra Plus Flex / Select Plus Flex** — BLE,
   same Verio protocol and `VerioMeter` backend as the tested
   Ultra Plus Reflect.

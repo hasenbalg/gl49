@@ -283,9 +283,10 @@ set as the GlucoCheck Advance, at a different speed:
 ## Accu-Chek Guide over USB (live-verified 2026-10-26)
 
 - Enumerates `173a:21d5` ("Roche ACCU-CHEK Guide", product 929; siblings
-  `21d7`/`21d8` per field reports), vendor-specific class — NOT CDC, NOT
-  MSC (`lsblk` stays empty). Two bulk endpoints; host must claim the
-  interface as root.
+  `21d7`/`21d8` per field reports — community tools map `21d8` to a
+  Relion Platinum rebrand of the same protocol), vendor-specific class
+  — NOT CDC, NOT MSC (`lsblk` stays empty). Two bulk endpoints; host
+  must claim the interface as root.
 - Protocol is IEEE 11073-20601 "optimized exchange" over the bulk pipe:
   the **device sends the pairing request first** (only while its LCD says
   "Transferring data" — re-enter that screen if it timed out; it shows
@@ -301,8 +302,26 @@ set as the GlucoCheck Advance, at a different speed:
   "BCD-in-hex" per byte (`0x26` -> 26): CC YY MM DD hh mm, century-style
   year (`20*100+YY`); value = be16 at +8 (meter's display unit), status
   = be16 at +10 (0 normal, else an E-x error slot — surfaced as
-  `status_0xNNNN`). No meal/meal-time info in USB records: the meal
-  tags seen over BLE (GSS context) do not exist on this transport.
+  `status_0xNNNN`). The streamed glucose records carry no meal/meal-time
+  info — meal tags, IF they exist on this transport, would live in a
+  separate segment (see the unverified lead below).
+- **Unverified community lead (upstream watch 2026-12-07):** two open
+  community PRs indicate the PM store may hold more than the glucose
+  segment we stream. The config-report PM-store attribute list carries
+  `MDC_ATTR_NUM_SEG` (2385) = the segment count, and `SEG_TRIG_XFER`
+  takes a segment-id parameter (our backend always requests 0). One open
+  PR against a public C++ Guide downloader claims a "CMeal" segment
+  (their default scan reaches segId 3) of 10-byte records: BCD
+  datetime (their parser reads 7 BCD bytes incl. seconds), then
+  `00 72 <tag>` with ASCII tag codes — `0x4C` before-meal, `0x50`
+  after-meal, `0x54` fasting, `0x74` bedtime — associated with
+  measurements by minute-resolution timestamp. Single unreviewed
+  observation on one device; NOT confirmed on our hardware, and our
+  live transfer only ever showed the glucose segment. Next live test:
+  walk the PM-store attributes for NUM_SEG, request each segment id
+  individually, and diff any meal records against the BLE context meal
+  codes. (glucometerutils PR #135 independently corroborates the rest
+  of our session flow and record layout, byte for byte.)
 - Time-set action (0x0C17) exists in the protocol; deliberately not
   implemented — the backend is read-only against a medical device.
 - pyusb pitfalls hit live: iterating an `Interface` yields `Endpoint`
@@ -327,6 +346,18 @@ set as the GlucoCheck Advance, at a different speed:
   both transports — cross-checking BLE vs USB readings works directly.
 - Read-only subset: 0x33 (set datetime) and 0x52 (clear memory) exist
   and are deliberately unimplemented.
+- Corroboration (upstream watch 2026-12-07): the community glucometerutils
+  `td42xx` driver (GlucoRx Q / TD-4235B family, same `10c4:ea80` bridge)
+  uses the identical command set — connect `0x22` (valid replies
+  0x22/0x24/0x54), model `0x24`, count `0x2B`, per-record `0x25`
+  datetime + `0x26` value — so the dialect is shared across TaiDoc
+  rebrands, not a GlucoCheck quirk.
+- Host gotcha (third-party confirmed, costs days when hit): cython-hidapi
+  builds against either the hidraw or the libusb backend and the two
+  expect different device-path strings in `cp2110://` URLs (hidraw:
+  `/dev/hidrawN`; libusb: a bus-port path like `1-4:1.0`). Check
+  `hid.enumerate(0x10c4, 0xea80)` for the exact path form before
+  blaming the meter.
 
 ## Open items
 * Live-test the Accu-Chek Guide radio
